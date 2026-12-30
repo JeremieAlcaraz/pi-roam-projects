@@ -3,13 +3,14 @@
 // roam-test: keeps no state
 
 import { arr, bool, defineFacet, type EpochMs, forbidden, invalid, str } from "@earendil-works/pi-roam/v1";
-import { serveMarks, serveSelections, thingServer } from "@earendil-works/pi-roam/v1/server";
+import { serveMarks, serveSelections, setRowFacts, Things, thingServer } from "@earendil-works/pi-roam/v1/server";
 import {
 	FILES_KEPT,
 	GOAL_MAX,
 	Listed,
 	MEMORY_MAX,
 	Notes,
+	Offered,
 	OUTPUTS_KEPT,
 	Outputs,
 	PINS_KEPT,
@@ -82,7 +83,7 @@ const VIEWS_FULL = `projects: a project has at most ${VIEWS_KEPT} custom views: 
 const PULL_LASTS_MS = 60_000;
 
 export default defineFacet((host) => {
-	serveMarks(host, [Listed]);
+	serveMarks(host, [Listed, Offered]);
 	serveSelections(host, [ProjectSessions, SessionItems, Projects]);
 	serveWatch(host);
 	thingServer(host, ProjectKind, {
@@ -104,6 +105,11 @@ export default defineFacet((host) => {
 		making: async ({ workspace }, ctx) => {
 			if ((await projectIn(workspace, ctx)) !== undefined)
 				throw forbidden("projects: this session is a project already", { message: messages.message("makeSecond") });
+		},
+		// Agents can't set a person's marks: the page does, for the projects whose row says this (`thread-lines.tsx`).
+		made: async ({ thing, by }, ctx) => {
+			if (by.kind !== "agent") return;
+			await setRowFacts(await ctx.get(Things, {}), ProjectKind, { row: thing, summary: { byAgents: true } }, ctx);
 		},
 		implement: ({ thing, self }) => {
 			const goal = Goal.at(self, thing);

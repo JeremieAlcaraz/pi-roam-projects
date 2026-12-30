@@ -19,6 +19,7 @@ import {
 	PI_WORKSPACE,
 	type PiRoamPrincipal,
 	type SessionId,
+	type Static,
 	type TableItem,
 	type WorkspaceId,
 } from "@earendil-works/pi-roam/v1";
@@ -48,7 +49,7 @@ import {
 	ToolCards,
 } from "@earendil-works/pi-roam/v1/web/transcript";
 import { type ComponentType, useEffect, useLayoutEffect, useRef, useState } from "react";
-import { Projects } from "../../contract.ts";
+import { Offered, type ProjectSummary, Projects } from "../../contract.ts";
 import { messages } from "../../messages.ts";
 import { projectsPlugin } from "../../plugin.ts";
 import { listedChange } from "../shared/project-hold.ts";
@@ -86,6 +87,13 @@ export function threadLines(host: FacetHost<PiRoamPrincipal>, self: FacetSelf): 
 const INFO = ["info"] as const;
 const NO_READ = [] as const;
 
+/** The projects being put under Projects now: the rows change between the two marks. */
+const offering = new Set<string>();
+
+/** Whether a project's row says that agents made it. */
+const byAgents = (summary: unknown) => (summary as ProjectRowSummary | null | undefined)?.byAgents === true;
+type ProjectRowSummary = Static<typeof ProjectSummary.schema>;
+
 /** Keeps which sessions are projects: every project the person sees, wherever it is. */
 function KnowProjects({ under }: { readonly under: WorkspaceId }) {
 	const projects = useSelection(Projects, { workspace: under });
@@ -100,6 +108,20 @@ function KnowProjects({ under }: { readonly under: WorkspaceId }) {
 		if (marks !== undefined)
 			for (const session of takeExpected(sessions))
 				void overlap((ctx) => marks.set(listedChange(session as WorkspaceId, true), ctx));
+		if (marks !== undefined)
+			for (const { row, parent, summary, marks: own } of ready.rows) {
+				if (!byAgents(summary) || own[Offered.name] === true || offering.has(row)) continue;
+				offering.add(row);
+				// Offered last: one whose listing failed is tried again.
+				void overlap(async (ctx) => {
+					try {
+						await marks.set(listedChange(parent, true), ctx);
+						await marks.set({ workspace: parent, row, mark: Offered.name, value: true }, ctx);
+					} finally {
+						offering.delete(row);
+					}
+				});
+			}
 		if (ready.moreAfter) void overlap((ctx) => ready.more(ctx));
 	}, [ready, marks, overlap]);
 	return null;

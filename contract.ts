@@ -7,6 +7,7 @@
 import {
 	arr,
 	bool,
+	defineSummary,
 	type EpochMs,
 	editor,
 	type IdOf,
@@ -165,10 +166,14 @@ export const Pin = union([
 /** What is pinned (see `Pin`). */
 export type Pin = Static<typeof Pin>;
 
+/** What a project's row says to every list: whether agents made it, so that the page lists it for the person once. */
+export const ProjectSummary = defineSummary({ version: 1, schema: obj({ byAgents: bool() }), fields: [] });
+
 /** A project: its instructions, its threads' notes, its added files and its pins. */
 export const ProjectKind = projectsPlugin.thing("project", {
 	version: 1,
 	make: { atLeast: editor },
+	summary: ProjectSummary,
 	state: {
 		goal: str({ max: GOAL_MAX }),
 		notes: Notes,
@@ -292,6 +297,9 @@ export type ProjectId = IdOf<typeof ProjectKind>;
 
 /** Whether a person lists a session under Projects in their sidebar. */
 export const Listed = projectsPlugin.mark("listed", bool(), false);
+
+/** Whether a project agents made was put under Projects for a person: once, so one they take off stays off. */
+export const Offered = projectsPlugin.mark("offered", bool(), false);
 
 /** The sessions a person lists as projects, the newest activity first. */
 export const ProjectSessions = projectsPlugin.selection("sessions", {

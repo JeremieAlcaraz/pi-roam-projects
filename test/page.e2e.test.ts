@@ -12,12 +12,14 @@ import {
 	idOf,
 	type KindName,
 	PI_WORKSPACE,
+	sessionOf,
 	ThingsList,
 	until,
 	Workspace,
 	type WorkspaceId,
 } from "@earendil-works/pi-roam/v1";
 import { type MachineId, Machines } from "@earendil-works/pi-roam/v1/environments";
+import type { ModelId } from "@earendil-works/pi-roam/v1/providers";
 import { SessionWorkspace } from "@earendil-works/pi-roam/v1/sessions";
 import {
 	callAnswer,
@@ -696,6 +698,62 @@ it("makes a session one project from its own settings, listed at once, and never
 	await browser.settled("[data-projects-panel]");
 	await browser.click('[data-projects-tab="context"]');
 	await browser.wait("document.querySelector('[data-projects-text=\"instructions\"]')?.value === 'The first'");
+	assert.deepEqual(browser.errors, []);
+	assert.deepEqual(server.errors, []);
+});
+
+it("lists a project an agent made once, and never again after it was taken off", async () => {
+	const { server, browser } = page;
+	const folder = await mkdtemp(join(tmpdir(), "pi-projects-lab-"));
+	const root = await server.host.root(
+		async (ctx) => (await ctx.get(Workspace, { workspace: PI_WORKSPACE })).info.value.workspace,
+		context,
+	);
+	const provider = await testModelProvider(
+		server,
+		{
+			workspace: root,
+			by: page.as,
+			script: [
+				callAnswer("codemode", {
+					code: `return await tools.benv__projects__project__make(${JSON.stringify({ workspace: root, name: "Lab", folder })});`,
+				}),
+				"Made.",
+			],
+		},
+		context,
+	);
+	const session = await server.host.root(
+		async (ctx) => {
+			const pi = await ctx.get(Workspace, { workspace: PI_WORKSPACE });
+			const input = { model: { provider, model: "faux-1" as ModelId, thinking: "off" as const }, location: null };
+			const made = await pi.makeWorkspace!({ kind: SessionWorkspace.name, name: "Plain", input }, ctx);
+			const party = { kind: "agent", session: sessionOf(made.workspace) } as const;
+			await pi.setRole!({ party, role: "editor" }, ctx);
+			return made.workspace;
+		},
+		context,
+		{ principal: page.as },
+	);
+	await page.open(`/w/${root}/${session}?app=pi.coding.app`);
+	await browser.settled('[data-coding-session] [contenteditable="true"]');
+	assert.equal(await browser.evaluate("document.querySelector('[data-projects-row]')"), null);
+	await browser.type('[data-coding-session] [contenteditable="true"]', "Make a project for the lab.");
+	await browser.enter();
+	const row = "document.querySelector('[data-projects-row]')";
+	await browser.wait(`${row}?.textContent.includes('Lab')`);
+	await shot("15-made-by-an-agent");
+	await browser.click("[data-projects-row] [data-coding-more]");
+	await browser.settled('[role="menu"]');
+	await browser.evaluate(
+		"[...document.querySelectorAll('[role=\"menuitem\"]')].find((e) => e.textContent.includes('Remove from Projects')).setAttribute('data-test-remove', '')",
+	);
+	await browser.click("[data-test-remove]");
+	await browser.wait(`${row} === null`);
+	await page.open(`/w/${root}/${session}?app=pi.coding.app`);
+	await browser.settled("[data-projects-new]");
+	await browser.evaluate("new Promise((done) => setTimeout(done, 2000))");
+	assert.equal(await browser.evaluate(row), null);
 	assert.deepEqual(browser.errors, []);
 	assert.deepEqual(server.errors, []);
 });

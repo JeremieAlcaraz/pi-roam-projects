@@ -1,16 +1,23 @@
 // A project's agents on a real worker with a faux model: the orchestrator gets its prompt with the goal, and a
 // conversation's note reaches the project.
 import assert from "node:assert/strict";
+import { mkdtemp, realpath } from "node:fs/promises";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
 import { afterEach, beforeEach, it } from "node:test";
 import {
 	BACKGROUND_CONTEXT as context,
 	idOf,
 	PI_WORKSPACE,
+	SelectionList,
+	sessionOf,
 	ThingsList,
 	until,
 	Workspace,
 	type WorkspaceId,
 } from "@earendil-works/pi-roam/v1";
+import { ThisDevice } from "@earendil-works/pi-roam/v1/environments";
+import { OneThing } from "@earendil-works/pi-roam/v1/server";
 import {
 	owner,
 	TEST_MODEL_PROVIDER,
@@ -21,7 +28,7 @@ import {
 	within,
 } from "@earendil-works/pi-roam/v1/testing";
 import { fauxAssistantMessage, fauxText, fauxToolCall } from "@earendil-works/pi-roam/v1/worker";
-import { type ProjectId, ProjectKind } from "../contract.ts";
+import { type ProjectId, ProjectKind, Projects } from "../contract.ts";
 import { pluginCopy } from "./plugin-copy.ts";
 
 let t: TestServer;
@@ -149,4 +156,44 @@ it("works with a session's first project where it has two, and with none from ab
 	assert.match(now, /First goal[\s\S]*Kept in the first/);
 	assert.doesNotMatch(now, /Second goal/);
 	assert.deepEqual(h.errors, []);
+});
+
+it("makes a project from a session that is none, where its agents may", async () => {
+	const principal = await owner(t, context);
+	const asOwner = <V>(work: Parameters<typeof t.host.root<V>>[0]) => t.host.root(work, context, { principal });
+	const pi = await asOwner(
+		async (ctx) => (await ctx.get(Workspace, { workspace: PI_WORKSPACE })).info.value.workspace,
+	);
+	const folder = await realpath(await mkdtemp(join(tmpdir(), "pi-projects-made-")));
+	const machine = await asOwner(async (ctx) => (await ctx.get(OneThing, { kind: ThisDevice.name })).thing.value);
+	const make = `const made = await tools.benv__projects__project__make(${JSON.stringify({ workspace: pi, name: "Lab", folder, machine })}).then((is) => is, (error) => ({ error: String(error) })); return made;`;
+	const ask = async () => {
+		h.respond([script(make), fauxAssistantMessage([fauxText("Done.")])]);
+		assert.equal((await h.ask("Make it.", context)).status, "done");
+		return h.results().at(-1)!.text;
+	};
+	const projects = () =>
+		asOwner(async (ctx) => {
+			const list = await ctx.get(SelectionList, {
+				screen: "test",
+				selection: Projects.name,
+				workspace: pi,
+			});
+			const watch = await list.list.watch(ctx);
+			await watch.stop();
+			return watch.value.rows;
+		});
+	// No role there: refused, and nothing is left behind.
+	assert.match(await ask(), /error/);
+	assert.deepEqual(await projects(), []);
+	await asOwner(async (ctx) => {
+		const place = await ctx.get(Workspace, { workspace: PI_WORKSPACE });
+		await place.setRole!({ party: { kind: "agent", session: sessionOf(h.workspace) }, role: "editor" }, ctx);
+	});
+	const text = await ask();
+	assert.doesNotMatch(text, /error/, text);
+	const [row] = await projects();
+	assert.equal(row?.name, "Lab");
+	assert.notEqual(row?.parent, h.workspace);
+	assert.match(text, new RegExp(row!.parent));
 });

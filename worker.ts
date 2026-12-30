@@ -38,6 +38,7 @@ import {
 	getThingWith,
 	SessionSettings,
 	thingHarness,
+	thingTools,
 } from "@earendil-works/pi-roam/v1/worker/harness";
 import {
 	FILES_AT_ONCE,
@@ -52,6 +53,7 @@ import {
 	Steps,
 } from "./contract.ts";
 import { projectsPlugin } from "./plugin.ts";
+import { makeProjectTool } from "./src/agents/make-project.ts";
 import {
 	followsMain,
 	locationWords,
@@ -215,6 +217,11 @@ export default defineFacet((host) => {
 		let placesNow: () => readonly Place[] = () => [];
 		let sessionNow: () => WorkspaceId | undefined = () => undefined;
 		let machinesNow: (context: Context) => Promise<readonly Static<typeof MachineRow>[]> = async () => [];
+		// In every session, project or not.
+		thingTools(self, ProjectKind, {
+			description: "Projects with threads: make one, a session whose agent splits the work among threads.",
+			tools: ({ here }) => [makeProjectTool(here, (conversation) => locationOf(conversation)?.machine)],
+		});
 		thingHarness(self, ProjectKind, (things, { agent, here }) => {
 			// The panel's, too: one living above the session, or a second one here, is not this session's.
 			const project = firstProject(things.filter(({ depth }) => depth === 0));

@@ -2,6 +2,8 @@
 
 ## [Unreleased]
 
+- Agents can make a project, from any session: ask for one by its name and folder. It is under Projects like one made
+  with **+**, and stays off the list once you take it off.
 - The conversation shows where work goes to a thread and which thread a reply comes from: a line with the thread's name,
   which opens it. Pointing at it shows the thread's steps and state.
 - Threads started or given more work together are one line, whose card lists them all with their state. Only the line of a

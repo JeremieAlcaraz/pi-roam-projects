@@ -122,10 +122,11 @@ The exact words are in [`src/agents/prompt.ts`](../src/agents/prompt.ts).
 
 ## Tools for agents
 
-They exist only in a project's session, in the namespace `benv__projects__project`.
+They are in the namespace `benv__projects__project`. `make` works in every session, the others only in a project's.
 
 | Tool | What it does |
 | --- | --- |
+| `make({ workspace, name, folder, machine?, model? })` | Makes a project: a new session in that folder, listed under Projects |
 | `note({ line?, status?, pull_request?, steps?, done? })` | Sets the calling thread's line, its steps and how many are done. `{ done: 2 }` alone ticks one off |
 | `add_files({ paths })` | Puts files into Context |
 | `show_artifact({ artifact })` | Shows an artifact in a custom view |
@@ -133,6 +134,9 @@ They exist only in a project's session, in the namespace `benv__projects__projec
 | `edit_memory({ old, new })` | Corrects the shared memory |
 | `make_worktree({ repo, branch })` | Gives a thread a branch and folder of its own |
 | `remove_worktree({ folder })` | Removes that folder; the branch stays |
+
+A project an agent made is put under Projects for each person who can see it, once: when their page is open, or opens
+next. Taken off the list, it stays off. An agent needs Editor at the place where it makes one.
 
 ## Known limits
 
