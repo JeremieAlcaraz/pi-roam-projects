@@ -716,7 +716,7 @@ it("lists a project an agent made once, and never again after it was taken off",
 			by: page.as,
 			script: [
 				callAnswer("codemode", {
-					code: `return await tools.benv__projects__project__make(${JSON.stringify({ workspace: root, name: "Lab", folder })});`,
+					code: `return await tools.benv__projects__project__make(${JSON.stringify({ workspace: root, name: "Lab", folder, icon: { name: "science", color: "violet" } })});`,
 				}),
 				"Made.",
 			],
@@ -742,6 +742,7 @@ it("lists a project an agent made once, and never again after it was taken off",
 	await browser.enter();
 	const row = "document.querySelector('[data-projects-row]')";
 	await browser.wait(`${row}?.textContent.includes('Lab')`);
+	await browser.wait("document.querySelector('[data-projects-row] [data-projects-icon=\"science\"]') !== null");
 	await shot("15-made-by-an-agent");
 	await browser.click("[data-projects-row] [data-coding-more]");
 	await browser.settled('[role="menu"]');

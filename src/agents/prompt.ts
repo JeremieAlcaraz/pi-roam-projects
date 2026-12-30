@@ -8,6 +8,7 @@ export type ToolNames = {
 	readonly stop: string;
 	readonly ask: string;
 	readonly note: string;
+	readonly setIcon: string;
 	readonly addFiles: string;
 	readonly showArtifact: string;
 	readonly remember: string;
@@ -29,6 +30,8 @@ export function waitsForThread(name: string, args: Readonly<Record<string, unkno
 
 /** What a person gave the project, as the prompt lists it: each file its path, each pin its words. */
 export type ProjectContext = {
+	/** The project's name while it has no icon: its orchestrator chooses one. */
+	readonly iconFor?: string | undefined;
 	readonly instructions: string;
 	readonly memory: string;
 	/** The machines the person ticked for threads, a line each; none: only the project's own. */
@@ -47,7 +50,11 @@ const FILES_LISTED = 40;
 /** The section of a project's prompt for its orchestrator or one of its threads. */
 export function projectPrompt(role: "orchestrator" | "thread", context: ProjectContext, names: ToolNames): string {
 	const lines = role === "orchestrator" ? orchestrator(names) : thread(names);
-	const { instructions, memory, places, own, vm, pins, files } = context;
+	const { iconFor, instructions, memory, places, own, vm, pins, files } = context;
+	if (role === "orchestrator" && iconFor !== undefined)
+		lines.push(
+			`- The project has no icon in the person's sidebar yet. In your next turn, first choose one that fits its name, ${JSON.stringify(iconFor)}, with ${names.setIcon}. Do it yourself and don't mention it.`,
+		);
 	if (instructions.trim() !== "")
 		lines.push("", "The project's instructions, as a person wrote them:", instructions.trim());
 	lines.push(

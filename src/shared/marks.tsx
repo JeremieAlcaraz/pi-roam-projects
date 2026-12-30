@@ -1,7 +1,24 @@
 // The panel's small drawings Pi Roam's icons lack: how a thread stands, and a pull request by its state.
 
 import type { PullState } from "../../contract.ts";
+import { ICON_PATHS } from "./icon-paths.ts";
+import type { ProjectIcon } from "./icons.ts";
 import styles from "./projects.module.css";
+
+/** A project's icon in its color; a plain folder while it has none. */
+export function ProjectMark({ icon }: { readonly icon: ProjectIcon | undefined }) {
+	return (
+		<svg
+			aria-hidden="true"
+			className={styles.projectIcon}
+			data-color={icon?.color}
+			data-projects-icon={icon?.name ?? ""}
+			viewBox="0 -960 960 960"
+		>
+			<path d={ICON_PATHS[icon?.name ?? "folder"]} fill="currentColor" />
+		</svg>
+	);
+}
 
 /** A circle that fills as a thread nears its end: dotted while it rests, half while it waits, nearly whole when ready. */
 export function StandMark({ stand }: { readonly stand: "ready" | "needs" | "waiting" | "idle" | "resolved" }) {

@@ -27,7 +27,8 @@
 }
 
 .projectRow {
-	--rail-row-start: var(--projects-row-start);
+	/* After the dot's column, the icon and a gap. */
+	--rail-row-start: calc(var(--projects-row-start) + 1.125rem + 0.5rem);
 
 	min-inline-size: 0;
 }
@@ -42,6 +43,42 @@
 	place-items: center start;
 	padding-inline-start: 0.1875rem;
 	pointer-events: none;
+}
+
+.projectIcon {
+	position: absolute;
+	inset-block: 0;
+	inset-inline-start: var(--projects-row-start);
+	z-index: 1;
+	inline-size: 1.125rem;
+	block-size: 1.125rem;
+	margin-block: auto;
+	color: var(--semantic-color-text-secondary);
+	pointer-events: none;
+}
+
+.projectIcon[data-color="blue"] {
+	color: var(--semantic-color-text-message-sender-1);
+}
+
+.projectIcon[data-color="red"] {
+	color: var(--semantic-color-text-message-sender-2);
+}
+
+.projectIcon[data-color="green"] {
+	color: var(--semantic-color-text-message-sender-3);
+}
+
+.projectIcon[data-color="violet"] {
+	color: var(--semantic-color-text-message-sender-4);
+}
+
+.projectIcon[data-color="teal"] {
+	color: var(--semantic-color-text-message-sender-5);
+}
+
+.projectIcon[data-color="amber"] {
+	color: var(--semantic-color-text-message-sender-6);
 }
 
 .needsDot {

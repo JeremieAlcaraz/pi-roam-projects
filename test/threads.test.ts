@@ -46,6 +46,7 @@ const tools = {
 	ask: "ask",
 	note: "note",
 	addFiles: "add",
+	setIcon: "set_icon",
 	showArtifact: "show",
 	remember: "remember",
 	editMemory: "edit",

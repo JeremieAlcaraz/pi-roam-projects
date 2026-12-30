@@ -2,6 +2,8 @@
 
 ## [Unreleased]
 
+- Projects have an icon in a color before their name in the sidebar. An agent chooses it from the name, and changes it when
+  asked.
 - Agents can make a project, from any session: ask for one by its name and folder. It is under Projects like one made
   with **+**, and stays off the list once you take it off.
 - The conversation shows where work goes to a thread and which thread a reply comes from: a line with the thread's name,

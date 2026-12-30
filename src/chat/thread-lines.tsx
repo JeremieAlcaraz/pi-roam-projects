@@ -104,7 +104,11 @@ function KnowProjects({ under }: { readonly under: WorkspaceId }) {
 	useEffect(() => {
 		if (ready === undefined) return;
 		const sessions = ready.rows.map(({ parent }) => parent);
-		setKnownProjects(new Set(sessions));
+		// The first made last, so its icon is the session's (`firstProject`).
+		const newestFirst = [...ready.rows].sort((a, b) => (a.row < b.row ? 1 : -1));
+		setKnownProjects(
+			new Map(newestFirst.map(({ parent, summary }) => [parent, (summary as ProjectRowSummary | null)?.icon])),
+		);
 		if (marks !== undefined)
 			for (const session of takeExpected(sessions))
 				void overlap((ctx) => marks.set(listedChange(session as WorkspaceId, true), ctx));

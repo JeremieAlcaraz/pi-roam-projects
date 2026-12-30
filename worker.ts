@@ -66,10 +66,12 @@ import {
 import { NO_WAITING, projectPrompt, type ToolNames, waitsForThread } from "./src/agents/prompt.ts";
 import { BRANCH_PATTERN, makeWorktree, REPO_PATTERN, removeWorktree } from "./src/agents/worktrees.ts";
 import { pullsIn } from "./src/pull-requests/pulls-in.ts";
+import { ProjectIcon } from "./src/shared/icons.ts";
 import { samePin } from "./src/shared/items.ts";
 import { firstProject } from "./src/shared/one-project.ts";
 
 const NOTE = agentTool(ProjectKind.name, "note");
+const SET_ICON = agentTool(ProjectKind.name, "set-icon");
 const ADD_FILES = agentTool(ProjectKind.name, "add-files");
 const SHOW_ARTIFACT = agentTool(ProjectKind.name, "show-artifact");
 const REMEMBER = agentTool(ProjectKind.name, "remember");
@@ -90,6 +92,7 @@ const NAMES: ToolNames = {
 	stop: agentTool(SubagentToolsKind.name, "stop"),
 	ask: agentTool(Workspace.name, "ask"),
 	note: NOTE,
+	setIcon: SET_ICON,
 	addFiles: ADD_FILES,
 	showArtifact: SHOW_ARTIFACT,
 	remember: REMEMBER,
@@ -245,6 +248,7 @@ export default defineFacet((host) => {
 				hooks: [neverWait, onlyPlaces, pullsOpened],
 				tools: [
 					noteTool(project.thing),
+					setIconTool(project.thing),
 					addFilesTool(project.thing, locationOf),
 					showArtifactTool(project.thing, () => here.info.value.workspace),
 					...memoryTools(project.thing),
@@ -268,6 +272,7 @@ export default defineFacet((host) => {
 							return projectPrompt(
 								main ? "orchestrator" : "thread",
 								{
+									iconFor: read?.icon.value.length === 0 ? here.info.value.name : undefined,
 									instructions: read?.goal.value ?? "",
 									memory: read?.memory.value ?? "",
 									places: placesNow().map((place) => placeLine(place, threadsOn(place.machine))),
@@ -318,6 +323,25 @@ function noteTool(project: ProjectId) {
 					await write.setNote({ conversation, line, ...(status === undefined ? {} : { status }) }, ctx);
 				if (pull_request !== undefined) await write.addPulls({ conversation, pulls: [pull_request] }, ctx);
 			}, context);
+			return answered({});
+		},
+	});
+}
+
+/** Sets the project's icon in the sidebar. */
+function setIconTool(project: ProjectId) {
+	return defineTool({
+		name: SET_ICON,
+		description:
+			"Sets the project's icon in the person's sidebar: a drawing (`name`) that fits what the project is about, and a " +
+			"`color`. Replaces the one before.",
+		parameters: ProjectIcon,
+		structuredOutputSchema: obj({}),
+		execute: async (icon, _api, context) => {
+			await chord(
+				async (ctx) => (await getThingWith(ProjectKind, project, "write", ctx)).setIcon({ icon }, ctx),
+				context,
+			);
 			return answered({});
 		},
 	});

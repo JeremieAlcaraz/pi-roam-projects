@@ -20,6 +20,10 @@ Projects have a section above your sessions, the newest activity first. An amber
 **+** makes a project with a name and a folder. A new project's empty chat offers a few ways to begin, each a first
 message for you to change.
 
+Each project has an icon in a color before its name, chosen from the name. An agent that makes a project chooses it right
+away. One made with **+** shows a grey folder until its agent chooses, with your first message. Ask that agent for another
+whenever you like.
+
 **Remove from Projects**, in a row's ⋯, only takes the project off this list. The session is then among your others below,
 and **Add to Projects** in its ⋯ puts it back with everything in it. To turn a session you already have into a project,
 open **Project** from its **+** menu and choose **Make it a project**.
@@ -126,8 +130,9 @@ They are in the namespace `benv__projects__project`. `make` works in every sessi
 
 | Tool | What it does |
 | --- | --- |
-| `make({ workspace, name, folder, machine?, model? })` | Makes a project: a new session in that folder, listed under Projects |
+| `make({ workspace, name, folder, icon, machine?, model? })` | Makes a project: a new session in that folder, listed under Projects |
 | `note({ line?, status?, pull_request?, steps?, done? })` | Sets the calling thread's line, its steps and how many are done. `{ done: 2 }` alone ticks one off |
+| `set_icon({ name, color })` | Sets the project's icon in the sidebar |
 | `add_files({ paths })` | Puts files into Context |
 | `show_artifact({ artifact })` | Shows an artifact in a custom view |
 | `remember({ line })` | Adds a line to the shared memory |

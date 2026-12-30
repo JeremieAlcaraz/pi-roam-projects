@@ -3,12 +3,18 @@
 // (`thread-lines.tsx`) keeps it.
 
 import { useSyncExternalStore } from "react";
+import type { ProjectIcon } from "../shared/icons.ts";
 
-let known: ReadonlySet<string> = new Set();
+/** Each project's session, with its icon once it has one. */
+let known: ReadonlyMap<string, ProjectIcon | undefined> = new Map();
 const listeners = new Set<() => void>();
 
-export function setKnownProjects(sessions: ReadonlySet<string>): void {
-	if (sessions.size === known.size && [...sessions].every((session) => known.has(session))) return;
+export function setKnownProjects(sessions: ReadonlyMap<string, ProjectIcon | undefined>): void {
+	const same = ([session, icon]: readonly [string, ProjectIcon | undefined]) => {
+		const before = known.get(session);
+		return known.has(session) && before?.name === icon?.name && before?.color === icon?.color;
+	};
+	if (sessions.size === known.size && [...sessions].every(same)) return;
 	known = sessions;
 	for (const listener of listeners) listener();
 }
@@ -29,7 +35,7 @@ export const takeExpected = (sessions: readonly string[]): readonly string[] =>
 /** Whether `session` is known to be a project now. */
 export const isKnownProject = (session: string): boolean => known.has(session);
 
-/** The sessions known to be projects now: another set once one comes or goes. */
+/** The sessions known to be projects now: another map once one comes, goes or changes its icon. */
 export const useKnownProjects = () => useSyncExternalStore(subscribe, () => known);
 
 function subscribe(listener: () => void): () => void {

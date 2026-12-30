@@ -32,6 +32,7 @@ import { ConversationKey } from "@earendil-works/pi-roam/v1/harness";
 import { SessionWorkspace } from "@earendil-works/pi-roam/v1/sessions";
 import { messages } from "./messages.ts";
 import { projectsPlugin } from "./plugin.ts";
+import { ProjectIcon } from "./src/shared/icons.ts";
 
 export { messages } from "./messages.ts";
 
@@ -166,15 +167,27 @@ export const Pin = union([
 /** What is pinned (see `Pin`). */
 export type Pin = Static<typeof Pin>;
 
-/** What a project's row says to every list: whether agents made it, so that the page lists it for the person once. */
-export const ProjectSummary = defineSummary({ version: 1, schema: obj({ byAgents: bool() }), fields: [] });
+/**
+ * What a project's row says to every list: whether agents made it, so that the page lists it for the person once, and
+ * its icon, which the sidebar shows.
+ */
+export const ProjectSummary = defineSummary({
+	version: 2,
+	schema: obj({ byAgents: bool(), icon: opt(ProjectIcon) }),
+	fields: [],
+	migrate: (old) => ({ byAgents: (old as { readonly byAgents?: unknown } | null)?.byAgents === true }),
+});
 
 /** A project: its instructions, its threads' notes, its added files and its pins. */
 export const ProjectKind = projectsPlugin.thing("project", {
 	version: 1,
 	make: { atLeast: editor },
+	/** Its icon, where who makes it chose one: else its agent does, with the first message. */
+	input: obj({ icon: opt(ProjectIcon) }),
 	summary: ProjectSummary,
 	state: {
+		/** Its icon: one, or none yet. */
+		icon: arr(ProjectIcon, { max: 1 }),
 		goal: str({ max: GOAL_MAX }),
 		notes: Notes,
 		plans: Plans,
@@ -189,6 +202,7 @@ export const ProjectKind = projectsPlugin.thing("project", {
 	},
 	methods: {
 		setGoal: method(obj({ goal: str({ max: GOAL_MAX }) })),
+		setIcon: method(obj({ icon: ProjectIcon })),
 		/** Sets one thread's note and status (none given: none); the others stay. */
 		setNote: method(
 			obj({ conversation: ConversationKey, line: str({ min: 1, max: NOTE_MAX }), status: opt(ThreadStatus) }),
@@ -239,6 +253,7 @@ export const ProjectKind = projectsPlugin.thing("project", {
 		read: {
 			label: messages.message("tickRead"),
 			gives: [
+				"icon",
 				"goal",
 				"notes",
 				"plans",
@@ -259,6 +274,7 @@ export const ProjectKind = projectsPlugin.thing("project", {
 			for: "agents",
 			gives: [
 				"read",
+				"setIcon",
 				"setNote",
 				"setPlan",
 				"addFiles",

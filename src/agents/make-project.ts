@@ -30,6 +30,7 @@ import {
 	WORKSPACE_FROM,
 } from "@earendil-works/pi-roam/v1/worker/harness";
 import { ProjectKind } from "../../contract.ts";
+import { ProjectIcon } from "../shared/icons.ts";
 
 /** Makes a session at a place and a project in it. */
 export function makeProjectTool(
@@ -43,17 +44,23 @@ export function makeProjectTool(
 			"under Projects in the person's sidebar. Only when the person asked for one. `folder` is the full path it " +
 			"works in, on `machine` (a row's `thing` from " +
 			`${agentTool(Workspace.name, "things")}({ kind: "pi__environments__machine" }); the one you work on when left ` +
-			"out). `model` left out follows the nearest session defaults. Needs Editor at the place. Its agent waits for " +
+			"out). `icon` is shown before its name: choose the drawing and color that fit the name best. `model` left out " +
+			"follows the nearest session defaults. Needs Editor at the place. Its agent waits for " +
 			`a first message. Answers \`{ session, project }\`. ${MAKER_NOTE}`,
 		parameters: obj({
 			workspace: WorkspaceId,
 			name: str({ min: 1, max: 200 }),
 			folder: TypedPath,
+			icon: ProjectIcon,
 			machine: opt(MachineId),
 			model: opt(ModelChoice),
 		}),
 		structuredOutputSchema: obj({ session: SessionId, project: ThingId }),
-		execute: async ({ workspace, name, folder, machine: asked, model }, { conversationId }, context: Context) => {
+		execute: async (
+			{ workspace, name, folder, icon, machine: asked, model },
+			{ conversationId },
+			context: Context,
+		) => {
 			const machine = asked ?? machineOf(conversationId);
 			if (machine === undefined) throw forbidden("projects: you work on no machine: give the project's `machine`");
 			const input = {
@@ -66,7 +73,7 @@ export function makeProjectTool(
 			);
 			try {
 				const project = await chord(
-					(ctx) => makeAsAgents(here, session, ProjectKind, { name, input: {} }, ctx),
+					(ctx) => makeAsAgents(here, session, ProjectKind, { name, input: { icon } }, ctx),
 					context,
 				);
 				return answered({ session: sessionOf(session), project });

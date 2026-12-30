@@ -71,6 +71,32 @@ it("tells the orchestrator its role and goal, and takes a note", async () => {
 	assert.match(section, /Make five films/);
 	assert.match(section, /until the person ticks that machine in the project's Machines tab/);
 
+	// Asked for an icon until it has one, which the project's row then shows.
+	assert.match(section, /no icon[\s\S]*set_icon/);
+	h.respond([
+		script('return await tools.benv__projects__project__set_icon({ name: "movie", color: "red" });'),
+		fauxAssistantMessage([fauxText("Hello.")]),
+	]);
+	assert.equal((await h.ask("Go on.", context)).status, "done");
+	await h.held(
+		thing,
+		({ ref }) => (ref as { icon?: { value: readonly { name: string }[] } }).icon?.value[0]?.name === "movie",
+		context,
+	);
+	h.respond([fauxAssistantMessage([fauxText("Hello.")])]);
+	await h.ask("Hi again", context);
+	assert.doesNotMatch(h.sections().get("project") ?? "", /no icon/);
+	await asOwner(async (ctx) => {
+		const list = await ctx.get(SelectionList, {
+			screen: "test",
+			selection: Projects.name,
+			workspace: h.workspace,
+		});
+		const watch = await list.list.watch(ctx);
+		await watch.stop();
+		assert.deepEqual(watch.value.rows[0]?.summary, { byAgents: false, icon: { name: "movie", color: "red" } });
+	});
+
 	// The test worker has no subagents plugin, so the note is the main conversation's own.
 	h.respond([
 		script('return await tools.benv__projects__project__note({ line: "First cut is ready" });'),
@@ -166,7 +192,7 @@ it("makes a project from a session that is none, where its agents may", async ()
 	);
 	const folder = await realpath(await mkdtemp(join(tmpdir(), "pi-projects-made-")));
 	const machine = await asOwner(async (ctx) => (await ctx.get(OneThing, { kind: ThisDevice.name })).thing.value);
-	const make = `const made = await tools.benv__projects__project__make(${JSON.stringify({ workspace: pi, name: "Lab", folder, machine })}).then((is) => is, (error) => ({ error: String(error) })); return made;`;
+	const make = `const made = await tools.benv__projects__project__make(${JSON.stringify({ workspace: pi, name: "Lab", folder, machine, icon: { name: "science", color: "violet" } })}).then((is) => is, (error) => ({ error: String(error) })); return made;`;
 	const ask = async () => {
 		h.respond([script(make), fauxAssistantMessage([fauxText("Done.")])]);
 		assert.equal((await h.ask("Make it.", context)).status, "done");
@@ -194,6 +220,7 @@ it("makes a project from a session that is none, where its agents may", async ()
 	assert.doesNotMatch(text, /error/, text);
 	const [row] = await projects();
 	assert.equal(row?.name, "Lab");
+	assert.deepEqual(row?.summary, { byAgents: true, icon: { name: "science", color: "violet" } });
 	assert.notEqual(row?.parent, h.workspace);
 	assert.match(text, new RegExp(row!.parent));
 });

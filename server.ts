@@ -33,6 +33,7 @@ import { projectsPlugin } from "./plugin.ts";
 import { newsOf, told } from "./src/pull-requests/news.ts";
 import { readPulls } from "./src/pull-requests/pulls.ts";
 import { serveWatch } from "./src/pull-requests/watch.ts";
+import { ProjectIcon } from "./src/shared/icons.ts";
 import { sameFile, samePin } from "./src/shared/items.ts";
 import { projectIn } from "./src/shared/one-project.ts";
 import { planned } from "./src/shared/plan.ts";
@@ -44,6 +45,12 @@ const Goal = projectsPlugin.thingValue(ProjectKind, "goal", {
 	version: 1,
 	schema: str({ max: GOAL_MAX }),
 	empty: "",
+});
+
+const Icon = projectsPlugin.thingValue(ProjectKind, "icon", {
+	version: 1,
+	schema: arr(ProjectIcon, { max: 1 }),
+	empty: [],
 });
 
 const StoredNotes = projectsPlugin.thingValue(ProjectKind, "notes", { version: 1, schema: Notes, empty: {} });
@@ -89,6 +96,7 @@ export default defineFacet((host) => {
 	thingServer(host, ProjectKind, {
 		values: [
 			Goal,
+			Icon,
 			StoredNotes,
 			StoredPlans,
 			Files,
@@ -102,17 +110,21 @@ export default defineFacet((host) => {
 			Views,
 		],
 		// A session is one project. Two made in the same moment, or one moved in, are not caught: `firstProject` is for them.
-		making: async ({ workspace }, ctx) => {
+		making: async ({ thing, workspace, input }, ctx) => {
 			if ((await projectIn(workspace, ctx)) !== undefined)
 				throw forbidden("projects: this session is a project already", { message: messages.message("makeSecond") });
+			if (input.icon !== undefined) await Icon.start(thing, [input.icon], ctx);
 		},
 		// Agents can't set a person's marks: the page does, for the projects whose row says this (`thread-lines.tsx`).
-		made: async ({ thing, by }, ctx) => {
-			if (by.kind !== "agent") return;
-			await setRowFacts(await ctx.get(Things, {}), ProjectKind, { row: thing, summary: { byAgents: true } }, ctx);
+		made: async ({ thing, by, input }, ctx) => {
+			const byAgents = by.kind === "agent";
+			if (!byAgents && input.icon === undefined) return;
+			const summary = { byAgents, ...(input.icon === undefined ? {} : { icon: input.icon }) };
+			await setRowFacts(await ctx.get(Things, {}), ProjectKind, { row: thing, summary }, ctx);
 		},
 		implement: ({ thing, self }) => {
 			const goal = Goal.at(self, thing);
+			const icon = Icon.at(self, thing);
 			const notes = StoredNotes.at(self, thing);
 			const plans = StoredPlans.at(self, thing);
 			const files = Files.at(self, thing);
@@ -143,6 +155,7 @@ export default defineFacet((host) => {
 				reacts: () => reacts.value,
 				places: () => places.value,
 				views: () => views.value,
+				icon: () => icon.value,
 				goal: () => goal.value,
 				notes: () => notes.value,
 				plans: () => plans.value,
@@ -150,6 +163,16 @@ export default defineFacet((host) => {
 				pins: () => pins.value,
 				setGoal: async ({ goal: text }, ctx) => {
 					await goal.update(() => text, ctx);
+					return null;
+				},
+				setIcon: async ({ icon: chosen }, ctx) => {
+					await icon.update(() => [chosen], ctx);
+					// The sidebar reads it from the project's row, whose summary is written whole.
+					const things = await ctx.get(Things, {});
+					const [facts] = await things.factsOf({ rows: [thing] }, ctx);
+					const byAgents =
+						(facts?.summary as { readonly byAgents?: boolean } | null | undefined)?.byAgents === true;
+					await setRowFacts(things, ProjectKind, { row: thing, summary: { byAgents, icon: chosen } }, ctx);
 					return null;
 				},
 				setNote: async ({ conversation, line, status }, ctx) => {

@@ -21,6 +21,8 @@ import { LocationPicker, useNearestDefaults } from "@earendil-works/pi-roam/v1/w
 import { memo, useEffect, useId, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { ProjectSessions } from "../contract.ts";
 import { messages } from "../messages.ts";
+import { useKnownProjects } from "./chat/known-projects.ts";
+import { ProjectMark } from "./shared/marks.tsx";
 import { useMakeProject } from "./shared/project-hold.ts";
 import styles from "./shared/projects.module.css";
 import { useWaiting } from "./shared/waiting.ts";
@@ -94,7 +96,7 @@ function HiddenInTree({ rows }: { readonly rows: readonly Row[] }) {
 
 const MAKES = ["makes"] as const;
 
-/** One project: the sidebar's row, and the dot. */
+/** One project: the sidebar's row, its icon, and the dot. */
 const ProjectRow = memo(function ProjectRow({
 	row,
 	model,
@@ -105,6 +107,7 @@ const ProjectRow = memo(function ProjectRow({
 	readonly waits: boolean;
 }) {
 	const { t } = useMessages(messages);
+	const icon = useKnownProjects().get(row.row);
 	const railRow = useMemo<RailRow>(
 		() => ({
 			kind: "workspace",
@@ -129,6 +132,7 @@ const ProjectRow = memo(function ProjectRow({
 			<span className={styles.dotSlot}>
 				{waits ? <span aria-label={t("needsYou")} className={styles.needsDot} role="img" /> : null}
 			</span>
+			<ProjectMark icon={icon} />
 			<div className={styles.projectRow}>
 				<RailRowView model={model} row={railRow} />
 			</div>
